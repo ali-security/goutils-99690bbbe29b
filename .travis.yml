@@ -4,10 +4,24 @@ go:
   - 1.6
   - 1.7
   - 1.8
-  - tip
+  - 1.11.x
+
+before_install:
+  # Travis' travis_setup_go now installs Go via golang.org/dl, which has no
+  # go1.6 / go1.7 entry, so those legs silently fell back to the image's Go 1.25.
+  # gimme still serves every Go release from the official tarballs.
+  - eval "$(gimme ${TRAVIS_GO_VERSION})"
+  - go version
+  # Travis no longer moves the checkout into GOPATH; pre-module Go needs the
+  # package inside GOPATH for `go get -v -t ./...` (the default install step).
+  - mkdir -p "${GOPATH}/src/github.com/Masterminds"
+  - rsync -az "${TRAVIS_BUILD_DIR}/" "${GOPATH}/src/github.com/Masterminds/goutils/"
+  - export TRAVIS_BUILD_DIR="${GOPATH}/src/github.com/Masterminds/goutils"
+  - cd "${TRAVIS_BUILD_DIR}"
 
 script:
-  - go test -v
+  - bash -o pipefail -c 'go test -v | tee "${HOME}/go-test.log"'
+  - echo "go test summary ($(go version)) - passed $(grep -c '^--- PASS' "${HOME}/go-test.log"), failed $(grep -c '^--- FAIL' "${HOME}/go-test.log"), skipped $(grep -c '^--- SKIP' "${HOME}/go-test.log")"
 
 notifications:
   webhooks:
